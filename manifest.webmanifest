@@ -1,0 +1,31 @@
+{
+ "name": "环境微生物学 · 单元测验刷题",
+ "short_name": "环境微生物",
+ "description": "河海大学环境微生物学 SPOC 单元测验 280 题：练习、背题、错题本、统计。",
+ "start_url": "./?from=homescreen",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f5f7f4",
+ "theme_color": "#0e7c66",
+ "lang": "zh-CN",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

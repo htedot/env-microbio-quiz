@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>环境微生物学 · 刷题</title>
+<meta name="description" content="环境微生物学单元测验主库 280 题：练习、背题、错题本、章节掌握度。">
+<meta name="theme-color" content="#0e7c66">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="30" height="30">
+        <rect width="48" height="48" rx="12" fill="currentColor" opacity=".12"/>
+        <ellipse cx="24" cy="30" rx="11" ry="6.5" fill="none" stroke="currentColor" stroke-width="3"/>
+        <ellipse cx="24" cy="30" rx="5" ry="3" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="15" cy="16" r="3.2" fill="currentColor"/>
+        <circle cx="28" cy="12.5" r="2.4" fill="currentColor"/>
+        <circle cx="35" cy="19" r="2.8" fill="currentColor"/>
+      </svg>
+    </span>
+    <span class="brand-text"><b>环境微生物学</b><small>单元测验主库 · 280 题</small></span>
+  </div>
+  <div class="top-actions">
+    <button class="chip-btn" id="btnToday" title="今日进度">
+      <span id="todayChip">今日 0/30</span>
+    </button>
+    <button class="icon-btn" id="btnDark" title="切换深色模式" aria-label="切换深色模式">◐</button>
+  </div>
+</header>
+
+<main id="main">
+  <section class="view" id="view-home"></section>
+  <section class="view" id="view-library"></section>
+  <section class="view" id="view-wrong"></section>
+  <section class="view" id="view-fav"></section>
+  <section class="view" id="view-stats"></section>
+</main>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tab active" data-view="home"><span class="ti">⌂</span><span>首页</span></button>
+  <button class="tab" data-view="library"><span class="ti">☰</span><span>题库</span></button>
+  <button class="tab" data-view="wrong"><span class="ti">✗</span><span>错题</span><em class="badge" id="wrongBadge">0</em></button>
+  <button class="tab" data-view="fav"><span class="ti">★</span><span>收藏</span></button>
+  <button class="tab" data-view="stats"><span class="ti">◔</span><span>统计</span></button>
+</nav>
+
+<!-- 答题 / 背题 -->
+<div class="session hidden" id="session" role="dialog" aria-modal="true">
+  <div class="sess-top">
+    <button class="icon-btn" id="btnExit" title="退出（Esc）">←</button>
+    <div class="sess-progress">
+      <div class="sess-line"><span id="sessMode">练习</span><span id="sessCount">1 / 280</span></div>
+      <div class="bar"><i id="sessBar"></i></div>
+    </div>
+    <button class="icon-btn" id="btnFav" title="收藏（F）">☆</button>
+  </div>
+
+  <div class="sess-body" id="sessBody"></div>
+
+  <div class="sess-foot">
+    <button class="btn ghost" id="btnPrev">上一题</button>
+    <button class="btn primary" id="btnMain">提交</button>
+  </div>
+</div>
+
+<!-- 设置弹层 -->
+<div class="sheet-wrap hidden" id="setup">
+  <div class="sheet">
+    <div class="sheet-head"><b>开始练习</b><button class="icon-btn" data-close-sheet>×</button></div>
+    <div class="sheet-body">
+      <label class="field-label">章节</label>
+      <div class="chips" id="setupChapters"></div>
+      <label class="field-label">题型</label>
+      <div class="chips" id="setupTypes"></div>
+      <div class="row-2">
+        <div><label class="field-label">题量</label>
+          <div class="chips" id="setupCount">
+            <button class="chip" data-n="20">20</button>
+            <button class="chip" data-n="50">50</button>
+            <button class="chip active" data-n="0">全部</button>
+          </div>
+        </div>
+        <div><label class="field-label">顺序</label>
+          <div class="chips" id="setupOrder">
+            <button class="chip active" data-order="seq">顺序</button>
+            <button class="chip" data-order="rand">随机</button>
+          </div>
+        </div>
+      </div>
+      <label class="switch-row"><span>打乱选项顺序</span><input type="checkbox" id="optShuffle"></label>
+      <label class="switch-row"><span>答对后自动下一题</span><input type="checkbox" id="optAuto"></label>
+      <p class="hint" id="setupHint"></p>
+    </div>
+    <div class="sheet-foot"><button class="btn primary wide" id="btnStart">开始</button></div>
+  </div>
+</div>
+
+<!-- 题目详情 -->
+<div class="modal hidden" id="detail">
+  <div class="modal-card" id="detailCard"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="questions.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
