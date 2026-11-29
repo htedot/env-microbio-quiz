@@ -109,7 +109,9 @@
       .replace(/"/g, '&quot;');
   }
   function stemHTML(s) {
-    return esc(s).replace(/＿{2,}/g, '<span class="blank"></span>');
+    return esc(s)
+      .replace(/(?:[＿_]\s*){2,}/g, '＿＿＿＿')
+      .replace(/＿{2,}/g, '<span class="blank"></span>');
   }
   function answerKeys(q) {
     if (q.type === '多选题') return (q.answer.match(/[A-Z]/g) || []).slice().sort().join('');
