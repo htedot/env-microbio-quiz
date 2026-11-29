@@ -136,7 +136,8 @@
   function sourceText(q) {
     if (!q.source) return '';
     var star = q.source.indexOf('＊') >= 0 || q.source.indexOf('*') >= 0;
-    return '来源 ' + esc(q.source) + (star ? '（原库无答案，据课件补答）' : '');
+    var clean = q.source.replace(/[＊*]+\s*补答/g, '').replace(/[＊*]/g, '').trim();
+    return '来源 ' + esc(clean) + (star ? '（原库无答案，据课件补答）' : '');
   }
   var toastTimer;
   function toast(msg) {
@@ -481,7 +482,7 @@
       html += S.wrongNums.map(function (n) {
         var q = byNo.get(n);
         return '<button class="qrow" data-detail="' + n + '"><span class="qno">' + n + '</span>' +
-          '<span class="qmain"><span class="qtext">' + esc(q.stem) + '</span>' +
+          '<span class="qmain"><span class="qtext">' + stemHTML(q.stem) + '</span>' +
           '<span class="qtags">' + typeTag(q) + '<span class="tag">' + esc(q.chapter) + '</span></span></span>' +
           '<span class="qmark dot-bad">✗</span></button>';
       }).join('');
@@ -642,7 +643,7 @@
         var a = store.ans[q.no];
         var mark = a ? (a.ok ? '<span class="qmark dot-ok">✓</span>' : '<span class="qmark dot-bad">✗</span>') : '<span class="qmark" style="color:var(--muted)">·</span>';
         return '<button class="qrow" data-detail="' + q.no + '"><span class="qno">' + q.no + '</span>' +
-          '<span class="qmain"><span class="qtext">' + esc(q.stem) + '</span>' +
+          '<span class="qmain"><span class="qtext">' + stemHTML(q.stem) + '</span>' +
           '<span class="qtags">' + typeTag(q) + '<span class="tag">' + esc(q.chapter) + '</span>' + (isFav(q.no) ? '<span class="tag" style="color:var(--warn)">★</span>' : '') + '</span></span>' + mark + '</button>';
       }).join('') : '<div class="empty">没有符合条件的题目<br>换一组筛选试试</div>';
       $$('[data-detail]', $('#libList')).forEach(function (b) {
@@ -685,7 +686,7 @@
         var a = store.ans[q.no];
         var sub = opts.showWrong && a ? '错 ' + (a.wrong || 0) + ' 次 · ' + new Date(a.ts).toLocaleDateString('zh-CN') : '';
         return '<button class="qrow" data-detail="' + q.no + '"><span class="qno">' + q.no + '</span>' +
-          '<span class="qmain"><span class="qtext">' + esc(q.stem) + '</span>' +
+          '<span class="qmain"><span class="qtext">' + stemHTML(q.stem) + '</span>' +
           '<span class="qtags">' + typeTag(q) + '<span class="tag">' + esc(q.chapter) + '</span>' + (sub ? '<span class="tag" style="color:var(--bad)">' + sub + '</span>' : '') + '</span></span>' +
           '<span class="qmark">›</span></button>';
       }).join('');
