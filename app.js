@@ -141,8 +141,8 @@
 
   /* ---------------- resume ---------------- */
   function saveSess() {
-    if (S && !S.done && S.mode === 'practice') {
-      store.sess = { nums: S.nums, i: S.i, mode: S.mode, label: S.label, ts: Date.now() };
+    if (S && !S.done) {
+      store.sess = { nums: S.nums, i: S.i, mode: S.mode, label: String(S.label || '练习').replace(/（续）$/, ''), ts: Date.now() };
     } else if (!S || S.done) {
       store.sess = null;
     }
@@ -214,6 +214,15 @@
     var w = wrongList().length;
     var b = $('#wrongBadge');
     if (b) { b.textContent = w > 99 ? '99+' : w; b.classList.toggle('zero', w === 0); }
+    /* 顶栏常驻「继续」，任何一页都看得到自己练到哪了 */
+    var rt = $('#btnResumeTop');
+    if (rt) {
+      var sn = store.sess;
+      var over = $('#session') && !$('#session').classList.contains('hidden');
+      var on = !over && !!(sn && sn.nums && sn.nums.length && sn.i < sn.nums.length);
+      rt.textContent = on ? '▶ 继续 ' + (sn.i + 1) + '/' + sn.nums.length : '▶ 继续';
+      if (on) rt.removeAttribute('hidden'); else rt.setAttribute('hidden', '');
+    }
   }
 
   function setView(name) {
@@ -427,13 +436,20 @@
   function resumeSess() {
     var s = store.sess;
     if (!s || !s.nums || !s.nums.length || s.i >= s.nums.length) { toast('没有进行中的练习'); return; }
-    startSession({ nums: s.nums, i: s.i, mode: s.mode, label: (s.label || '练习') + '（续）' });
+    startSession({ nums: s.nums, i: s.i, mode: s.mode, label: String(s.label || '练习').replace(/（续）$/, '') + '（续）' });
   }
-  function endSession() {
+  function endSession(keep) {
+    var snap = S;
     $('#session').classList.add('hidden');
     document.body.style.overflow = '';
     S = null;
-    store.sess = null; save();
+    if (keep && snap && !snap.done) {
+      /* 主动退出也留快照，首页可以接着练 */
+      store.sess = { nums: snap.nums, i: snap.i, mode: snap.mode, label: String(snap.label || '练习').replace(/（续）$/, ''), ts: Date.now() };
+    } else {
+      store.sess = null;
+    }
+    save();
     renderView(currentView());
     renderChrome();
   }
@@ -599,7 +615,7 @@
       var nums = S.numsOrder || S.nums.slice();
       startSession({ nums: shuffle(nums), mode: S.mode, label: S.label });
     };
-    $('#sumHome').onclick = endSession;
+    $('#sumHome').onclick = function () { endSession(); };
     $$('[data-detail]', $('#sessBody')).forEach(function (b) {
       b.onclick = function () { openDetail(+b.dataset.detail); };
     });
@@ -696,8 +712,10 @@
   }
   function exitConfirm() {
     if (!S) return;
-    if (S.done || S.attempts === 0) { endSession(); return; }
-    if (confirm('退出本次练习？已答的题目已计入统计。')) endSession();
+    /* 一点都没动过就直接清掉；动过就留快照，首页可以接着练 */
+    var touched = S.attempts > 0 || S.revealed || S.i > 0;
+    if (S.done || !touched) { endSession(); return; }
+    if (confirm('退出本次练习？已答的计入统计，进度会留着，首页点「继续」就能接上。')) endSession(true);
   }
 
   /* ---------------- knowledge view ---------------- */
@@ -1204,6 +1222,7 @@
       if (currentView() === 'stats') renderStats();
     };
     $('#btnToday').onclick = function () { setView('stats'); };
+    $('#btnResumeTop') && ($('#btnResumeTop').onclick = function () { resumeSess(); });
     $('#detail').addEventListener('click', function (e) { if (e.target === $('#detail')) closeDetail(); });
     $('#kpsheet').addEventListener('click', function (e) { if (e.target === $('#kpsheet')) closeKp(); });
     $('#hwsheet').addEventListener('click', function (e) { if (e.target === $('#hwsheet')) closeHw(); });
@@ -1225,7 +1244,8 @@
         if (S.done) return;
         if (S.mode === 'recite') { if (!S.revealed) { S.revealed = true; renderSession(); scrollToAnswer(); } else next(); return; }
         else if (S.submitted) next();
-        else submit();
+        else if (S.sel && S.sel.size) submit();
+        else toast('先选一个答案，再按 Enter');
         return;
       }
       if (e.key === 'ArrowLeft') { prev(); return; }
