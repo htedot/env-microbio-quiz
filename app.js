@@ -16,6 +16,7 @@
   });
   var TYPES = ['单选题', '多选题', '判断题', '填空题'];
   var TYPE_CLASS = { '单选题': 't-single', '多选题': 't-multi', '判断题': 't-judge', '填空题': 't-fill' };
+  var EXPL = (window.EXPLANATIONS || {});
   var KP = (window.KNOWLEDGE || []);
   var kpById = new Map(KP.map(function (k) { return [k.id, k]; }));
   var kpQs = {};
@@ -176,6 +177,12 @@
       return parts.join('<br>');
     }
     return esc(q.answer);
+  }
+  function explainOf(q) { return (EXPL && EXPL[String(q.no)]) || ''; }
+  function explainHTML(q) {
+    var t = explainOf(q);
+    if (!t) return '';
+    return '<div class="explain"><span class="ex-tag">解析</span><div class="ex-body">' + esc(t) + '</div></div>';
   }
   function sourceText(q) {
     if (!q.source) return '';
@@ -486,6 +493,7 @@
     // 答案区
     if (S.mode === 'recite' && S.revealed) {
       html += '<div class="recite-answer recite-reveal">正确答案：' + answerRich(q) + '</div>';
+      html += explainHTML(q);
       html += kpChip(q);
     } else if (S.mode === 'practice' && S.submitted) {
       html += '<div class="answer-panel">' +
@@ -496,6 +504,7 @@
         '</div>' +
         '<div class="ap-answer">' + answerRich(q) + '</div>' +
         '<div class="ap-src">' + sourceText(q) + '</div>' +
+        explainHTML(q) +
         (q.type === '填空题' && !S.graded ? '<div class="chips" style="margin-top:12px"><button class="chip" data-grade="1">我答对了</button><button class="chip" data-grade="0">我答错了</button></div>' : '') +
         '</div>';
       html += kpChip(q);
@@ -1008,7 +1017,8 @@
       '<h2 class="qstem" style="font-size:17.5px">' + stemHTML(q.stem) + '</h2>' +
       (q.type === '填空题' ? '' : '<div class="opts">' + oh + '</div>') +
       '<div class="answer-panel" style="margin-top:16px"><div class="ap-head"><b>参考答案</b></div>' +
-      '<div class="ap-answer">' + answerRich(q) + '</div><div class="ap-src">' + sourceText(q) + '</div></div>' +
+      '<div class="ap-answer">' + answerRich(q) + '</div><div class="ap-src">' + sourceText(q) + '</div>' +
+      explainHTML(q) + '</div>' +
       kpChip(q) +
       '<div class="note-box"><label>我的笔记</label><textarea id="detailNote" placeholder="记下易错点……">' + esc(note) + '</textarea></div>' +
       '<div style="display:flex;gap:10px;margin-top:16px">' +
