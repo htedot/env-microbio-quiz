@@ -592,7 +592,7 @@
     if (q.type === '多选题') {
       if (S.sel.has(key)) S.sel.delete(key); else S.sel.add(key);
       $$('#sessBody .opt').forEach(function (b) {
-        if (b.dataset.opt) b.classList.toggle('on', S.sel.has(b.dataset.opt));
+        if (b.dataset.opt) b.classList.toggle('sel', S.sel.has(b.dataset.opt));
       });
       $('#btnMain').disabled = S.sel.size === 0;
     } else {

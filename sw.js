@@ -1,5 +1,5 @@
 /* 自动生成：离线缓存 */
-const CACHE = 'hjwsw-179d18c435';
+const CACHE = 'hjwsw-69e7edc0d6';
 const ASSETS = ["./", "index.html", "styles.css", "app.js", "questions.js", "knowledge.js", "icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "manifest.webmanifest"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
