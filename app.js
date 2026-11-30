@@ -16,6 +16,11 @@
   });
   var TYPES = ['单选题', '多选题', '判断题', '填空题'];
   var TYPE_CLASS = { '单选题': 't-single', '多选题': 't-multi', '判断题': 't-judge', '填空题': 't-fill' };
+  var KP = (window.KNOWLEDGE || []);
+  var kpById = new Map(KP.map(function (k) { return [k.id, k]; }));
+  var kpQs = {};
+  KP.forEach(function (k) { kpQs[k.id] = []; });
+  Q.forEach(function (q) { if (q.kp && kpQs[q.kp]) kpQs[q.kp].push(q); });
   var LS_KEY = 'hjwsw:v1';
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -31,6 +36,8 @@
       days: {},         // 'YYYY-MM-DD' -> {n, ok}
       set: { theme: 'light', shuffleOpt: false, autoNext: false },
       goal: 30,
+      mk: {},           // kpId -> true 已背过
+      sess: null,       // 未完成的那次练习
       created: Date.now()
     };
   }
@@ -42,6 +49,7 @@
       var s = JSON.parse(raw);
       d.ans = s.ans || {}; d.fav = s.fav || []; d.notes = s.notes || {};
       d.days = s.days || {}; d.goal = s.goal || 30;
+      d.mk = s.mk || {}; d.sess = s.sess || null;
       d.set = Object.assign(d.set, s.set || {});
       d.created = s.created || d.created;
     } catch (e) { }
@@ -101,6 +109,40 @@
     }
     return s;
   }
+
+  /* ---------------- knowledge points ---------------- */
+  // 考点正文里保留着 md 行内标记，渲染时转成标签
+  function fmtInline(s) {
+    return esc(s)
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/(^|[^*])\*([^*]+?)\*(?!\*)/g, '$1<i>$2</i>')
+      .replace(/`([^`]+?)`/g, '<code>$1</code>');
+  }
+  function kpOf(q) { return q.kp ? kpById.get(q.kp) : null; }
+  function kpStats(id) {
+    var qs = kpQs[id] || [];
+    var done = 0, right = 0;
+    qs.forEach(function (q) { var a = store.ans[q.no]; if (a) { done++; if (a.ok) right++; } });
+    return { total: qs.length, done: done, right: right };
+  }
+  function kpMasteredCount() {
+    return KP.filter(function (k) { return store.mk[k.id]; }).length;
+  }
+  function kpAutoMastered(id) {
+    var s = kpStats(id);
+    return s.total > 0 && s.right === s.total;
+  }
+
+  /* ---------------- resume ---------------- */
+  function saveSess() {
+    if (S && !S.done && S.mode === 'practice') {
+      store.sess = { nums: S.nums, i: S.i, mode: S.mode, label: S.label, ts: Date.now() };
+    } else if (!S || S.done) {
+      store.sess = null;
+    }
+    save();
+  }
+  function clearSess() { store.sess = null; save(); renderChrome(); }
 
   /* ---------------- utils ---------------- */
   function esc(s) {
@@ -173,6 +215,7 @@
   function renderView(name) {
     if (name === 'home') renderHome();
     if (name === 'library') renderLibrary();
+    if (name === 'kp') renderKp();
     if (name === 'wrong') renderWrong();
     if (name === 'fav') renderFav();
     if (name === 'stats') renderStats();
@@ -201,24 +244,37 @@
         '<span class="cpct">' + p + '%</span></button>';
     }).join('');
 
+    var resumeHTML = '';
+    var rs = store.sess;
+    if (rs && rs.nums && rs.nums.length && rs.i < rs.nums.length) {
+      var rn = rs.nums.length, ri = rs.i;
+      resumeHTML = '<div class="resume-card">' +
+        '<div class="rc-main"><b>继续上次练习</b>' +
+        '<span>' + esc(rs.label || '练习') + ' · 第 ' + (ri + 1) + '/' + rn + ' 题</span>' +
+        '<span class="rc-bar"><i style="width:' + Math.round(ri / rn * 100) + '%"></i></span></div>' +
+        '<div class="rc-act"><button class="btn primary" id="goResume">继续</button>' +
+        '<button class="btn ghost" id="goDropResume">放弃</button></div></div>';
+    }
+
     $('#view-home').innerHTML =
       '<div class="card hero">' +
         '<div class="kicker">HUANJING WEISHENGWU</div>' +
         '<h1>环境微生物学<br>单元测验刷题</h1>' +
-        '<p>280 题 · 四份来源合并去重 · 全部附答案</p>' +
+        '<p>280 题 · 63 个考点 · 全部附答案</p>' +
         '<div class="hero-row">' +
           '<div class="ring">' + ringSVG(pct) + '<div class="rnum"><div><b>' + today.n + '</b><small>/ ' + store.goal + ' 题</small></div></div></div>' +
           '<div class="hero-stats">' +
             '<div class="hstat"><b>' + acc + '%</b><span>今日正确率</span></div>' +
             '<div class="hstat"><b>' + streak() + '</b><span>连续打卡（天）</span></div>' +
             '<div class="hstat"><b>' + ans + '/' + total + '</b><span>已做题目</span></div>' +
-            '<div class="hstat"><b>' + mas + '</b><span>已掌握</span></div>' +
+            '<div class="hstat"><b>' + kpMasteredCount() + '/' + KP.length + '</b><span>已背考点</span></div>' +
           '</div>' +
         '</div>' +
+        resumeHTML +
         '<div class="start-grid">' +
           '<button class="start-card" id="goPractice"><span class="sc-ic">✎</span><b>开始练习</b><span>按章节、题型自由组卷</span></button>' +
           '<button class="start-card" id="goRecite"><span class="sc-ic">▤</span><b>背题模式</b><span>先看题干，想好再翻答案</span></button>' +
-          '<button class="start-card" id="goRandom"><span class="sc-ic">⤨</span><b>随机 20 题</b><span>打乱顺序，快速自测</span></button>' +
+          '<button class="start-card" id="goKp"><span class="sc-ic">◇</span><b>背考点</b><span>63 个考点，先背再做题</span></button>' +
           '<button class="start-card" id="goWrong"><span class="sc-ic">✗</span><b>错题重做</b><span>' + (wl ? '当前 ' + wl + ' 道没做对' : '暂无错题，保持') + '</span></button>' +
         '</div>' +
       '</div>' +
@@ -228,9 +284,12 @@
 
     $('#goPractice').onclick = function () { openSetup(); };
     $('#goRecite').onclick = function () { openSetup('recite'); };
-    $('#goRandom').onclick = function () {
+    $('#goKp').onclick = function () { setView('kp'); };
+    $('#goResume') && ($('#goResume').onclick = function () { resumeSess(); });
+    $('#goDropResume') && ($('#goDropResume').onclick = function () { clearSess(); renderHome(); });
+    $('#goRandom') && ($('#goRandom').onclick = function () {
       startSession({ nums: shuffle(Q.map(function (q) { return q.no; })).slice(0, 20), mode: 'practice', label: '随机练习' });
-    };
+    });
     $('#goWrong').onclick = function () { setView('wrong'); };
     $('#goAllChapters').onclick = function () { openSetup(); };
     $$('.chap', $('#view-home')).forEach(function (b) {
@@ -341,18 +400,25 @@
   function startSession(opt) {
     if (!opt.nums || !opt.nums.length) { toast('没有符合条件的题目'); return; }
     S = {
-      nums: opt.nums.slice(), i: 0, mode: opt.mode || 'practice', label: opt.label || '练习',
+      nums: opt.nums.slice(), i: Math.min(opt.i || 0, opt.nums.length - 1), mode: opt.mode || 'practice', label: opt.label || '练习',
       sel: new Set(), submitted: false, ok: null, revealed: false,
       attempts: 0, correct: 0, wrongNums: [], done: false, optOrder: {}
     };
     $('#session').classList.remove('hidden');
     document.body.style.overflow = 'hidden';
     renderSession();
+    saveSess();
+  }
+  function resumeSess() {
+    var s = store.sess;
+    if (!s || !s.nums || !s.nums.length || s.i >= s.nums.length) { toast('没有进行中的练习'); return; }
+    startSession({ nums: s.nums, i: s.i, mode: s.mode, label: (s.label || '练习') + '（续）' });
   }
   function endSession() {
     $('#session').classList.add('hidden');
     document.body.style.overflow = '';
     S = null;
+    store.sess = null; save();
     renderView(currentView());
     renderChrome();
   }
@@ -420,6 +486,7 @@
     // 答案区
     if (S.mode === 'recite' && S.revealed) {
       html += '<div class="recite-answer recite-reveal">正确答案：' + answerRich(q) + '</div>';
+      html += kpChip(q);
     } else if (S.mode === 'practice' && S.submitted) {
       html += '<div class="answer-panel">' +
         '<div class="ap-head"><b>参考答案</b>' +
@@ -431,6 +498,7 @@
         '<div class="ap-src">' + sourceText(q) + '</div>' +
         (q.type === '填空题' && !S.graded ? '<div class="chips" style="margin-top:12px"><button class="chip" data-grade="1">我答对了</button><button class="chip" data-grade="0">我答错了</button></div>' : '') +
         '</div>';
+      html += kpChip(q);
     }
 
     // 笔记
@@ -462,6 +530,17 @@
       main.textContent = q.type === '多选题' ? '提交答案' : (q.type === '填空题' ? '对照答案' : '提交');
       main.disabled = q.type !== '填空题' && S.sel.size === 0;
     }
+    saveSess();
+  }
+
+  function kpChip(q) {
+    var k = kpOf(q);
+    if (!k) return '';
+    var st = kpStats(k.id);
+    return '<button class="kp-link" data-kp="' + k.id + '">' +
+      '<span class="kpl-k">本题考点</span>' +
+      '<span class="kpl-t">' + esc(k.title) + '</span>' +
+      '<span class="kpl-n">' + st.right + '/' + st.total + ' 题 · 查看 ›</span></button>';
   }
 
   function scrollToAnswer() {
@@ -471,6 +550,7 @@
   }
 
   function renderSummary() {
+    store.sess = null; save();
     var acc = S.attempts ? Math.round(S.correct / S.attempts * 100) : 0;
     var html = '<div class="sess-inner" style="text-align:center;padding-top:26px">' +
       '<div style="font-size:34px">🎉</div>' +
@@ -580,6 +660,8 @@
       if (o) { choose(o.dataset.opt); return; }
       var g = e.target.closest('[data-grade]');
       if (g) { grade(g.dataset.grade === '1'); return; }
+      var k = e.target.closest('[data-kp]');
+      if (k) { openKp(k.dataset.kp); return; }
     });
     $('#btnMain').onclick = function () {
       if (!S) return;
@@ -596,6 +678,102 @@
     if (!S) return;
     if (S.done || S.attempts === 0) { endSession(); return; }
     if (confirm('退出本次练习？已答的题目已计入统计。')) endSession();
+  }
+
+  /* ---------------- knowledge view ---------------- */
+  function kpChapterName(ch) {
+    if (!ch) return '拓展 · 第二篇';
+    var c = CHAPTERS.find(function (x) { return x.id === '第' + ['', '一', '二', '三', '四', '五', '六', '七', '八'][ch] + '章'; });
+    return c ? c.name : '第 ' + ch + ' 章';
+  }
+  function renderKp() {
+    var total = KP.length, mastered = kpMasteredCount();
+    var groups = {}, order = [];
+    KP.forEach(function (k) {
+      if (!groups[k.ch]) { groups[k.ch] = []; order.push(k.ch); }
+      groups[k.ch].push(k);
+    });
+    order.sort(function (a, b) { return (a || 99) - (b || 99); });
+
+    var body = order.map(function (ch) {
+      var list = groups[ch];
+      var ok = list.filter(function (k) { return store.mk[k.id]; }).length;
+      var rows = list.map(function (k) {
+        var st = kpStats(k.id);
+        var pct = st.total ? Math.round(st.right / st.total * 100) : 0;
+        var done = !!store.mk[k.id];
+        return '<button class="kp-row' + (done ? ' done' : '') + '" data-kp="' + k.id + '">' +
+          '<span class="kpr-main">' +
+            '<b>' + esc(k.title) + '</b>' +
+            '<span class="kpr-meta">' + esc(k.block) + ' · ' + st.total + ' 题 · 答对 ' + st.right + (done ? ' · 已背' : '') + '</span>' +
+            '<span class="kpr-bar"><i style="width:' + pct + '%"></i></span>' +
+          '</span>' +
+          '<span class="kpr-mark">' + (done ? '✓' : pct >= 100 ? '●' : '›') + '</span></button>';
+      }).join('');
+      return '<div class="kp-group">' +
+        '<div class="section-title" style="margin:18px 0 8px"><h2>' + esc(kpChapterName(ch)) + '</h2>' +
+        '<span style="font-size:12px;color:var(--muted)">' + ok + '/' + list.length + ' 已背</span></div>' +
+        '<div class="kp-list">' + rows + '</div></div>';
+    }).join('');
+
+    $('#view-kp').innerHTML =
+      '<div class="section-title" style="margin-top:6px"><h2>考点 · ' + total + '</h2>' +
+      '<span style="font-size:12px;color:var(--muted)">已背 ' + mastered + ' / ' + total + '</span></div>' +
+      '<p class="hint" style="margin:0 0 6px">每个考点来自《环境微生物学知识点整理》，点开背完再练对应题目。</p>' +
+      '<div class="kp-tip"><b>怎么用：</b>先点考点看一遍 → 「练这组」做对应的题 → 全对就自动记作掌握，也可以自己点「已背」。</div>' +
+      body;
+
+    $$('[data-kp]', $('#view-kp')).forEach(function (b) {
+      b.onclick = function () { openKp(b.dataset.kp); };
+    });
+  }
+
+  function openKp(id) {
+    var k = kpById.get(id); if (!k) return;
+    var st = kpStats(id);
+    var done = !!store.mk[id];
+    var qlist = kpQs[id] || [];
+    var pts = k.points.map(function (p) { return '<li>' + fmtInline(p) + '</li>'; }).join('');
+    $('#kpsheetCard').innerHTML =
+      '<button class="icon-btn detail-close" data-close-kp>×</button>' +
+      '<div class="qmeta"><span class="tag">' + esc(kpChapterName(k.ch)) + '</span>' +
+      '<span class="tag">' + esc(k.block) + '</span>' +
+      '<span class="tag">' + st.total + ' 题 · 答对 ' + st.right + '</span>' +
+      (done ? '<span class="tag" style="color:var(--good)">已背</span>' : '') + '</div>' +
+      '<h2 class="qstem" style="font-size:18px">' + esc(k.title) + '</h2>' +
+      '<ul class="kp-points">' + pts + '</ul>' +
+      '<div class="kp-qs"><b>对应题目 · ' + st.total + '</b>' + (qlist.length ? qlist.map(function (q) {
+        return '<button class="kp-qrow" data-detail="' + q.no + '"><span class="qno">' + q.no + '</span>' +
+          '<span class="qtext">' + stemHTML(q.stem) + '</span>' +
+          '<span class="qmark dot-' + (store.ans[q.no] ? (store.ans[q.no].ok ? 'ok' : 'bad') : 'none') + '">' +
+          (store.ans[q.no] ? (store.ans[q.no].ok ? '✓' : '✗') : '·') + '</span></button>';
+      }).join('') : '<p class="hint" style="margin:0">题库里暂时没有直接对应的题，把上面几条背熟即可。</p>') + '</div>' +
+      '<div class="kp-foot">' +
+      '<button class="btn wide" id="kpPractice"' + (st.total ? '' : ' disabled') + '>' +
+      (st.total ? '练这组（' + st.total + ' 题）' : '暂无对应题') + '</button>' +
+      '<button class="btn ' + (done ? 'ghost' : 'primary') + ' wide" id="kpMark">' + (done ? '取消已背' : '标记已背') + '</button></div>';
+    $('#kpsheet').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    $('#kpPractice').onclick = function () {
+      if (!qlist.length) return;
+      closeKp();
+      startSession({ nums: qlist.map(function (q) { return q.no; }), mode: 'practice', label: '考点：' + k.title.slice(0, 10) });
+    };
+    $('#kpMark').onclick = function () {
+      if (store.mk[id]) { delete store.mk[id]; toast('已取消标记'); }
+      else { store.mk[id] = Date.now(); toast('已标记为背过'); }
+      save(); openKp(id); renderChrome();
+      if (currentView() === 'kp') renderKp();
+    };
+    $$('[data-close-kp]').forEach(function (b) { b.onclick = closeKp; });
+    $$('[data-detail]', $('#kpsheetCard')).forEach(function (b) {
+      b.onclick = function () { var no = +b.dataset.detail; closeKp(); openDetail(no); };
+    });
+  }
+  function closeKp() {
+    $('#kpsheet').classList.add('hidden');
+    if (!S && $('#detail').classList.contains('hidden')) document.body.style.overflow = '';
+    if (currentView() === 'kp') renderKp();
   }
 
   /* ---------------- library ---------------- */
@@ -748,6 +926,9 @@
       '<div class="chart">' + chart + '</div>' +
       '<div class="section-title"><h2>章节掌握度</h2></div>' +
       '<div class="chap-table">' + rows + '</div>' +
+      '<div class="section-title"><h2>考点进度</h2><button id="goKpFromStats" style="font-size:12.5px;color:var(--accent-ink)">去背考点 →</button></div>' +
+      '<div class="kp-tip">已背 <b>' + kpMasteredCount() + ' / ' + KP.length + '</b> 个考点；考点来自《环境微生物学知识点整理》第一篇 + 第二篇，' +
+      '每个考点都挂了对应题目，背完可以「练这组」当场检验。</div>' +
       '<div class="section-title"><h2>设置与数据</h2></div>' +
       '<div class="card" style="padding:4px 16px">' +
       '<label class="switch-row"><span>深色模式</span><input type="checkbox" id="setDark"' + (store.set.theme === 'dark' ? ' checked' : '') + '></label>' +
@@ -763,6 +944,7 @@
       '</div>' +
       '<p class="hint">本工具完全离线运行，数据只在本机浏览器；换设备可用「导出 / 导入」迁移。</p>';
 
+    $('#goKpFromStats') && ($('#goKpFromStats').onclick = function () { setView('kp'); });
     $('#setDark').onchange = function () {
       store.set.theme = this.checked ? 'dark' : 'light'; save(); applyTheme();
     };
@@ -827,6 +1009,7 @@
       (q.type === '填空题' ? '' : '<div class="opts">' + oh + '</div>') +
       '<div class="answer-panel" style="margin-top:16px"><div class="ap-head"><b>参考答案</b></div>' +
       '<div class="ap-answer">' + answerRich(q) + '</div><div class="ap-src">' + sourceText(q) + '</div></div>' +
+      kpChip(q) +
       '<div class="note-box"><label>我的笔记</label><textarea id="detailNote" placeholder="记下易错点……">' + esc(note) + '</textarea></div>' +
       '<div style="display:flex;gap:10px;margin-top:16px">' +
       '<button class="btn wide" id="detailFav">' + (isFav(no) ? '★ 取消收藏' : '☆ 收藏') + '</button>' +
@@ -840,6 +1023,9 @@
       startSession({ nums: [no], mode: 'practice', label: '单题练习' });
     };
     $$('[data-close-detail]').forEach(function (b) { b.onclick = closeDetail; });
+    $$('[data-kp]', $('#detailCard')).forEach(function (b) {
+      b.onclick = function () { var id = b.dataset.kp; closeDetail(); openKp(id); };
+    });
   }
   function closeDetail() {
     $('#detail').classList.add('hidden');
@@ -857,11 +1043,13 @@
     };
     $('#btnToday').onclick = function () { setView('stats'); };
     $('#detail').addEventListener('click', function (e) { if (e.target === $('#detail')) closeDetail(); });
+    $('#kpsheet').addEventListener('click', function (e) { if (e.target === $('#kpsheet')) closeKp(); });
 
     document.addEventListener('keydown', function (e) {
       var tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea') return;
       if (e.key === 'Escape') {
+        if (!$('#kpsheet').classList.contains('hidden')) { closeKp(); return; }
         if (!$('#detail').classList.contains('hidden')) { closeDetail(); return; }
         if (!$('#setup').classList.contains('hidden')) { $('#setup').classList.add('hidden'); return; }
         if (S) exitConfirm();
@@ -902,10 +1090,11 @@
     bindSetup();
     bindSession();
     var h = (location.hash || '').replace('#', '');
-    setView(['home', 'library', 'wrong', 'fav', 'stats'].indexOf(h) >= 0 ? h : 'home');
+    var VIEWS = ['home', 'library', 'kp', 'wrong', 'fav', 'stats'];
+    setView(VIEWS.indexOf(h) >= 0 ? h : 'home');
     window.addEventListener('hashchange', function () {
       var v = (location.hash || '').replace('#', '') || 'home';
-      if (['home', 'library', 'wrong', 'fav', 'stats'].indexOf(v) >= 0) setView(v);
+      if (VIEWS.indexOf(v) >= 0) setView(v);
     });
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       navigator.serviceWorker.register('sw.js').catch(function () { });

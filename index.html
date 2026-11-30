@@ -6,10 +6,10 @@
 <title>环境微生物学 · 刷题</title>
 <meta name="description" content="环境微生物学单元测验主库 280 题：练习、背题、错题本、章节掌握度。">
 <meta name="theme-color" content="#0e7c66">
-<link rel="manifest" href="manifest.webmanifest?v=de2b7d10fa">
+<link rel="manifest" href="manifest.webmanifest?v=179d18c435">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css?v=de2b7d10fa">
+<link rel="stylesheet" href="styles.css?v=179d18c435">
 </head>
 <body>
 
@@ -40,12 +40,14 @@
   <section class="view" id="view-library"></section>
   <section class="view" id="view-wrong"></section>
   <section class="view" id="view-fav"></section>
+  <section class="view" id="view-kp"></section>
   <section class="view" id="view-stats"></section>
 </main>
 
 <nav class="tabbar" id="tabbar">
   <button class="tab active" data-view="home"><span class="ti">⌂</span><span>首页</span></button>
   <button class="tab" data-view="library"><span class="ti">☰</span><span>题库</span></button>
+  <button class="tab" data-view="kp"><span class="ti">◇</span><span>考点</span></button>
   <button class="tab" data-view="wrong"><span class="ti">✗</span><span>错题</span><em class="badge" id="wrongBadge">0</em></button>
   <button class="tab" data-view="fav"><span class="ti">★</span><span>收藏</span></button>
   <button class="tab" data-view="stats"><span class="ti">◔</span><span>统计</span></button>
@@ -107,9 +109,15 @@
   <div class="modal-card" id="detailCard"></div>
 </div>
 
+<!-- 考点详情 -->
+<div class="modal hidden" id="kpsheet">
+  <div class="modal-card" id="kpsheetCard"></div>
+</div>
+
 <div class="toast" id="toast"></div>
 
-<script src="questions.js?v=de2b7d10fa"></script>
-<script src="app.js?v=de2b7d10fa"></script>
+<script src="questions.js?v=179d18c435"></script>
+<script src="knowledge.js?v=179d18c435"></script>
+<script src="app.js?v=179d18c435"></script>
 </body>
 </html>
