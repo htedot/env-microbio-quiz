@@ -372,3 +372,27 @@ html[data-theme="dark"] .opt.sel .okey{color:#04120e}
 .kp-foot{display:flex;gap:10px;flex-wrap:wrap}
 .kp-foot .btn{flex:1;min-width:140px}
 .dot-none{color:var(--muted)}
+
+/* ---------- homework 主观题 ---------- */
+.hw-row{
+  display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;
+  padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);
+}
+.hw-row:hover{border-color:color-mix(in srgb,var(--accent) 32%,var(--line))}
+.hw-row.done{border-color:color-mix(in srgb,var(--good) 36%,var(--line));background:color-mix(in srgb,var(--good-soft) 55%,var(--card))}
+.hw-row .hwr-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.hw-row .hwr-main b{font-size:14px;font-weight:600;line-height:1.55}
+.hw-row.done .kpr-mark{color:var(--good)}
+.hw-draft{margin:14px 0 12px}
+.hw-draft>span{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.hw-draft textarea{
+  width:100%;border-radius:14px;border:1px solid var(--line);background:var(--bg);
+  padding:11px 13px;font:inherit;font-size:13.5px;line-height:1.7;color:var(--ink);outline:none;resize:vertical;
+}
+.hw-draft textarea:focus{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.hw-ans{margin-top:14px;padding:13px 15px;border-radius:14px;background:var(--line2);border:1px solid var(--line)}
+.hw-def{margin:0;font-size:13.5px;line-height:1.85;color:var(--ink)}
+.hw-list{margin:0;padding-left:19px;font-size:13.5px;line-height:1.85;color:var(--ink)}
+.hw-list li{margin-bottom:7px}
+.hw-list li:last-child{margin-bottom:0}
+.hw-ans .hint{margin:0}

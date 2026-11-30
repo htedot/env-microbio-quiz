@@ -18,6 +18,8 @@
   var TYPE_CLASS = { '单选题': 't-single', '多选题': 't-multi', '判断题': 't-judge', '填空题': 't-fill' };
   var EXPL = (window.EXPLANATIONS || {});
   var KP = (window.KNOWLEDGE || []);
+  var HW = (window.HOMEWORK || []);
+  var hwById = new Map(HW.map(function (h) { return [h.id, h]; }));
   var kpById = new Map(KP.map(function (k) { return [k.id, k]; }));
   var kpQs = {};
   KP.forEach(function (k) { kpQs[k.id] = []; });
@@ -38,6 +40,8 @@
       set: { theme: 'light', shuffleOpt: false, autoNext: false },
       goal: 30,
       mk: {},           // kpId -> true 已背过
+      hw: {},           // 作业题 id -> ts 已过
+      hwd: {},          // 作业题 id -> 默写草稿
       sess: null,       // 未完成的那次练习
       created: Date.now()
     };
@@ -51,6 +55,7 @@
       d.ans = s.ans || {}; d.fav = s.fav || []; d.notes = s.notes || {};
       d.days = s.days || {}; d.goal = s.goal || 30;
       d.mk = s.mk || {}; d.sess = s.sess || null;
+      d.hw = s.hw || {}; d.hwd = s.hwd || {};
       d.set = Object.assign(d.set, s.set || {});
       d.created = s.created || d.created;
     } catch (e) { }
@@ -223,6 +228,7 @@
     if (name === 'home') renderHome();
     if (name === 'library') renderLibrary();
     if (name === 'kp') renderKp();
+    if (name === 'hw') renderHw();
     if (name === 'wrong') renderWrong();
     if (name === 'fav') renderFav();
     if (name === 'stats') renderStats();
@@ -267,7 +273,7 @@
       '<div class="card hero">' +
         '<div class="kicker">HUANJING WEISHENGWU</div>' +
         '<h1>环境微生物学<br>单元测验刷题</h1>' +
-        '<p>280 题 · 63 个考点 · 全部附答案</p>' +
+        '<p>280 题 · 63 个考点 · 76 道作业题</p>' +
         '<div class="hero-row">' +
           '<div class="ring">' + ringSVG(pct) + '<div class="rnum"><div><b>' + today.n + '</b><small>/ ' + store.goal + ' 题</small></div></div></div>' +
           '<div class="hero-stats">' +
@@ -282,6 +288,7 @@
           '<button class="start-card" id="goPractice"><span class="sc-ic">✎</span><b>开始练习</b><span>按章节、题型自由组卷</span></button>' +
           '<button class="start-card" id="goRecite"><span class="sc-ic">▤</span><b>背题模式</b><span>先看题干，想好再翻答案</span></button>' +
           '<button class="start-card" id="goKp"><span class="sc-ic">◇</span><b>背考点</b><span>63 个考点，先背再做题</span></button>' +
+          '<button class="start-card" id="goHw"><span class="sc-ic">✍</span><b>单元作业</b><span>' + HW.length + ' 道主观题 · 已过 ' + hwPassed() + '</span></button>' +
           '<button class="start-card" id="goWrong"><span class="sc-ic">✗</span><b>错题重做</b><span>' + (wl ? '当前 ' + wl + ' 道没做对' : '暂无错题，保持') + '</span></button>' +
         '</div>' +
       '</div>' +
@@ -292,6 +299,7 @@
     $('#goPractice').onclick = function () { openSetup(); };
     $('#goRecite').onclick = function () { openSetup('recite'); };
     $('#goKp').onclick = function () { setView('kp'); };
+    $('#goHw').onclick = function () { setView('hw'); };
     $('#goResume') && ($('#goResume').onclick = function () { resumeSess(); });
     $('#goDropResume') && ($('#goDropResume').onclick = function () { clearSess(); renderHome(); });
     $('#goRandom') && ($('#goRandom').onclick = function () {
@@ -431,7 +439,10 @@
   }
   function currentView() {
     var t = $('#tabbar .tab.active');
-    return t ? t.dataset.view : 'home';
+    if (t) return t.dataset.view;
+    /* 单元作业没有底部 tab，靠 hash 判定 */
+    var h = String(location.hash || '').replace(/^#/, '');
+    return (typeof VIEWS !== 'undefined' && VIEWS.indexOf(h) >= 0) ? h : 'home';
   }
   function optList(q) {
     if (q.type === '判断题') return [{ key: '对', text: '正确' }, { key: '错', text: '错误' }];
@@ -785,10 +796,150 @@
     if (currentView() === 'kp') renderKp();
   }
 
+  /* ---------------- homework · 单元作业（主观题） ---------------- */
+  var hwFilter = { type: '', only: false };
+  var hwOpen = { id: null, revealed: false };
+  function hwDone(id) { return !!(store.hw && store.hw[id]); }
+  function hwPassed() { return HW.filter(function (h) { return hwDone(h.id); }).length; }
+  function hwPick() {
+    return HW.filter(function (h) {
+      if (hwFilter.type === '名词解释' && h.type !== '名词解释') return false;
+      if (hwFilter.type === '简答' && h.type === '名词解释') return false;
+      if (hwFilter.only && hwDone(h.id)) return false;
+      return true;
+    });
+  }
+  function renderHw() {
+    var list = hwPick();
+    var groups = {}, order = [];
+    list.forEach(function (h) {
+      if (!groups[h.sec]) { groups[h.sec] = []; order.push(h.sec); }
+      groups[h.sec].push(h);
+    });
+    var body = order.map(function (sec) {
+      var g = groups[sec];
+      var ok = g.filter(function (h) { return hwDone(h.id); }).length;
+      var rows = g.map(function (h) {
+        var d = hwDone(h.id);
+        return '<button class="hw-row' + (d ? ' done' : '') + '" data-hw="' + h.id + '">' +
+          '<span class="hwr-main">' +
+            '<b>' + esc(h.stem) + '</b>' +
+            '<span class="kpr-meta">' + esc(h.type) + ' · ' + h.points + ' 分' + (d ? ' · 已过' : '') + '</span>' +
+          '</span>' +
+          '<span class="kpr-mark">' + (d ? '✓' : '·') + '</span></button>';
+      }).join('');
+      return '<div class="kp-group">' +
+        '<div class="section-title" style="margin:18px 0 8px"><h2>' + esc(sec) + '</h2>' +
+        '<span style="font-size:12px;color:var(--muted)">' + ok + '/' + g.length + ' 已过</span></div>' +
+        '<div class="kp-list">' + rows + '</div></div>';
+    }).join('');
+
+    $('#view-hw').innerHTML =
+      '<div class="section-title" style="margin-top:6px"><h2>单元作业 · ' + HW.length + '</h2>' +
+      '<span style="font-size:12px;color:var(--muted)">已过 ' + hwPassed() + ' / ' + HW.length + '</span></div>' +
+      '<p class="hint" style="margin:0 0 6px">主观题：先自己想一遍、写几句要点，再对参考答案。名词解释按术语拆开，每条单独刷。</p>' +
+      '<div class="filterbar"><div class="hscroll">' +
+      '<button class="chip active">单元作业 · ' + HW.length + '</button>' +
+      '<button class="chip" id="goLibFromHw">测验题 · 280</button>' +
+      '</div></div>' +
+      '<div class="filterbar">' +
+      '<div class="hscroll">' +
+      ['全部', '名词解释', '简答'].map(function (t) {
+        var v = t === '全部' ? '' : t;
+        return '<button class="chip' + (hwFilter.type === v ? ' active' : '') + '" data-hwt="' + v + '">' + (t === '简答' ? '简答论述' : t) + '</button>';
+      }).join('') +
+      '<button class="chip' + (hwFilter.only ? ' active' : '') + '" data-hwo="1">只看没过</button>' +
+      '</div></div>' +
+      (list.length ? body : '<p class="hint" style="margin:16px 0">没有符合条件的题目。</p>');
+
+    $$('[data-hwt]', $('#view-hw')).forEach(function (b) {
+      b.onclick = function () { hwFilter.type = b.dataset.hwt; renderHw(); };
+    });
+    $$('[data-hwo]', $('#view-hw')).forEach(function (b) {
+      b.onclick = function () { hwFilter.only = !hwFilter.only; renderHw(); };
+    });
+    $$('[data-hw]', $('#view-hw')).forEach(function (b) {
+      b.onclick = function () { openHw(b.dataset.hw); };
+    });
+    $('#goLibFromHw').onclick = function () { setView('library'); };
+  }
+
+  function hwAnswerHTML(h) {
+    var lines = String(h.answer || '').split('\n').filter(function (x) { return x.trim(); });
+    if (!lines.length) return '<p class="hint">参考答案暂缺。</p>';
+    if (h.type === '名词解释') return '<p class="hw-def">' + esc(lines.join(' ')) + '</p>';
+    return '<ol class="hw-list">' + lines.map(function (l) {
+      return '<li>' + esc(l.replace(/^[①②③④⑤⑥⑦⑧⑨⑩]\s*/, '')) + '</li>';
+    }).join('') + '</ol>';
+  }
+
+  function openHw(id) {
+    var h = hwById.get(id); if (!h) return;
+    hwOpen = { id: id, revealed: false };
+    var d = hwDone(id);
+    var same = HW.filter(function (x) { return x.sec === h.sec; });
+    var idx = same.findIndex(function (x) { return x.id === id; });
+    var nextId = idx >= 0 && idx < same.length - 1 ? same[idx + 1].id : null;
+
+    $('#hwsheetCard').innerHTML =
+      '<button class="icon-btn detail-close" data-close-hw>×</button>' +
+      '<div class="qmeta"><span class="tag">' + esc(h.sec) + '</span>' +
+      '<span class="tag">' + esc(h.type) + '</span>' +
+      '<span class="tag">' + h.points + ' 分</span>' +
+      (d ? '<span class="tag" style="color:var(--good)">已过</span>' : '') + '</div>' +
+      '<h2 class="qstem" style="font-size:19px">' + esc(h.stem) + '</h2>' +
+      '<div class="hw-draft"><span>先默写要点（不写也行）</span>' +
+      '<textarea id="hwDraft" rows="3" placeholder="写几个关键词，再对答案…">' + esc(store.hwd[id] || '') + '</textarea></div>' +
+      '<button class="btn primary wide" id="hwReveal">看参考答案</button>' +
+      '<div id="hwAns" class="hw-ans hidden"></div>' +
+      '<div class="kp-foot hidden" id="hwFoot">' +
+        '<button class="btn primary wide" id="hwOk">这题记住了</button>' +
+        '<button class="btn ghost wide" id="hwAgain">还要再练</button>' +
+        (nextId ? '<button class="btn ghost wide" id="hwNext">下一题 ›</button>' : '') +
+      '</div>';
+
+    $('#hwsheet').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    $$('[data-close-hw]').forEach(function (b) { b.onclick = closeHw; });
+    $('#hwDraft').oninput = function () {
+      store.hwd[id] = this.value;
+      save();
+    };
+    $('#hwReveal').onclick = function () { revealHw(); };
+    function revealHw() {
+      hwOpen.revealed = true;
+      $('#hwAns').innerHTML = hwAnswerHTML(h);
+      $('#hwAns').classList.remove('hidden');
+      $('#hwReveal').classList.add('hidden');
+      $('#hwFoot').classList.remove('hidden');
+    }
+    $('#hwOk').onclick = function () {
+      store.hw[id] = Date.now(); save(); toast('记为已过');
+      closeHw();
+    };
+    $('#hwAgain').onclick = function () {
+      delete store.hw[id]; save(); toast('记到「还要练」');
+      closeHw();
+    };
+    if (nextId) $('#hwNext').onclick = function () { openHw(nextId); };
+  }
+
+  function closeHw() {
+    var sheet = $('#hwsheet');
+    if (sheet) sheet.classList.add('hidden');
+    var det = $('#detail');
+    if (!S && det && det.classList.contains('hidden')) document.body.style.overflow = '';
+    renderHw();
+  }
+
   /* ---------------- library ---------------- */
   var libFilter = { chapter: '', type: '', status: '', q: '' };
   function renderLibrary() {
     var html = '<div class="section-title" style="margin-top:6px"><h2>题库 · 280</h2><span style="font-size:12px;color:var(--muted)">点击查看答案</span></div>' +
+      '<div class="filterbar"><div class="hscroll">' +
+      '<button class="chip active">测验题 · 280</button>' +
+      '<button class="chip" id="goHwFromLib">单元作业 · ' + HW.length + '</button>' +
+      '</div></div>' +
       '<div class="filterbar">' +
       '<div class="searchbox"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
       '<input id="libSearch" type="search" placeholder="搜索题干 / 选项关键词…" value="' + esc(libFilter.q) + '"></div>' +
@@ -842,6 +993,7 @@
     paint();
 
     $('#libSearch').addEventListener('input', function () { libFilter.q = this.value; paint(); });
+    $('#goHwFromLib').onclick = function () { setView('hw'); };
     $('#libChapters').addEventListener('click', function (e) {
       var b = e.target.closest('[data-ch]'); if (!b) return;
       libFilter.chapter = b.dataset.ch;
@@ -1054,12 +1206,14 @@
     $('#btnToday').onclick = function () { setView('stats'); };
     $('#detail').addEventListener('click', function (e) { if (e.target === $('#detail')) closeDetail(); });
     $('#kpsheet').addEventListener('click', function (e) { if (e.target === $('#kpsheet')) closeKp(); });
+    $('#hwsheet').addEventListener('click', function (e) { if (e.target === $('#hwsheet')) closeHw(); });
 
     document.addEventListener('keydown', function (e) {
       var tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea') return;
       if (e.key === 'Escape') {
         if (!$('#kpsheet').classList.contains('hidden')) { closeKp(); return; }
+        if (!$('#hwsheet').classList.contains('hidden')) { closeHw(); return; }
         if (!$('#detail').classList.contains('hidden')) { closeDetail(); return; }
         if (!$('#setup').classList.contains('hidden')) { $('#setup').classList.add('hidden'); return; }
         if (S) exitConfirm();
@@ -1100,7 +1254,7 @@
     bindSetup();
     bindSession();
     var h = (location.hash || '').replace('#', '');
-    var VIEWS = ['home', 'library', 'kp', 'wrong', 'fav', 'stats'];
+    var VIEWS = ['home', 'library', 'kp', 'hw', 'wrong', 'fav', 'stats'];
     setView(VIEWS.indexOf(h) >= 0 ? h : 'home');
     window.addEventListener('hashchange', function () {
       var v = (location.hash || '').replace('#', '') || 'home';
